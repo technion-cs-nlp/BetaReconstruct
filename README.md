@@ -159,6 +159,72 @@ python "align_infer_or_reconstruct.py" \
 ```
 
 
+### Confidence of a reconstruction
+BetaReconstruct assigns a probability to each token it generates. These probabilities are obtained during inference at no additional cost, and they provide a position-specific measure of confidence: residues with a low probability are more likely to be reconstructed incorrectly.
+
+`plot_reconstruction_confidence.py` runs one reconstruction, in the same way as `align_infer_or_reconstruct.py --reconstruct`, and writes two files:
+ - the plot (`--output`): the reconstructed sequence, in which the background of each residue is colored by the probability of the token that contains it (a token can encode several amino acids, which then share the same probability);
+ - a table with the same name and a `.csv` extension: one row per reconstructed residue, with its position, the residue, its probability, and the token it belongs to.
+
+The script requires `matplotlib` and must be in the same folder as `align_infer_or_reconstruct.py`.
+
+#### Input Requirements
++ --model_path (str, Required) Path or name of the pretrained ZambaForCausalLM model.
++ --input (str, Required) Path to the input file. Must be either:
+  + a. a fasta file (with `--outgroup`, the ancestor of the ingroup is reconstructed; without it, the root)
+  + b. a csv file, as for `align_infer_or_reconstruct.py`; one row is reconstructed (see `--row`)
++ --output (str, Required) Path to the output image (.png; .pdf and .svg also work).
++ --outgroup (str) For fasta input: the names of the outgroup sequences, comma-separated or as a .txt file with one name per line.
++ --row (int) For csv input: the row to reconstruct, counted from 0 (default: 0).
++ --true_ancestor (str) A fasta file with the true ancestral sequence, if it is known (see below).
++ --width (int) Number of residues per line in the plot (default: 60).
++ --title (str) Title of the plot.
+
+#### Examples
+
+##### Plot the confidence of a reconstructed internal node
+```
+export BETA_RECONSTRUCT="<PATH_TO_BETA_RECONSTRUCT>"
+conda activate $BETA_RECONSTRUCT/python_env/
+export HF_DATASETS_CACHE="$BETA_RECONSTRUCT/python_env/cache/"
+export HF_HOME="$BETA_RECONSTRUCT/python_env/cache/"
+export MODEL_PATH="dotan1111/BetaReconstruct_Configuration1_internal_nodes"
+export INPUT="$BETA_RECONSTRUCT/example_inputs_for_align_infer_or_reconstruct/internal_node_example.fasta"
+export OUTGROUP="$BETA_RECONSTRUCT/example_inputs_for_align_infer_or_reconstruct/internal_node_outgroup.txt"
+export OUTPUT="$BETA_RECONSTRUCT/outputs/internal_node_example_confidence.png"
+cd $BETA_RECONSTRUCT
+python "plot_reconstruction_confidence.py" \
+    --model_path $MODEL_PATH \
+    --input $INPUT \
+    --outgroup $OUTGROUP \
+    --output $OUTPUT
+```
+
+##### Compare the reconstruction with a known ancestral sequence
+When the true ancestral sequence is known (e.g., for simulated data), the plot shows the reconstructed sequence aligned to the true one, and marks the reconstruction errors: mismatches, false ancestral insertions (reconstructed residues that are not in the true ancestor) and false ancestral deletions (true residues that are missing from the reconstruction). The table then also states, for each reconstructed residue, whether it is correct.
+```
+export TRUE_ANCESTOR="$BETA_RECONSTRUCT/example_inputs_for_align_infer_or_reconstruct/internal_node_example_true_ancestor.fasta"
+export OUTPUT="$BETA_RECONSTRUCT/outputs/internal_node_example_confidence_vs_true.png"
+python "plot_reconstruction_confidence.py" \
+    --model_path $MODEL_PATH \
+    --input $INPUT \
+    --outgroup $OUTGROUP \
+    --true_ancestor $TRUE_ANCESTOR \
+    --output $OUTPUT
+```
+
+##### Plot one instance of a csv file
+One row of the csv file is reconstructed (`--row`, counted from 0). If the file has a `true` column, as the test sets in `data/` do, it is used as the true ancestral sequence.
+```
+export INPUT="$BETA_RECONSTRUCT/data/DI3_internal_nodes_test.csv"
+export OUTPUT="$BETA_RECONSTRUCT/outputs/DI3_instance_3_confidence.png"
+python "plot_reconstruction_confidence.py" \
+    --model_path $MODEL_PATH \
+    --input $INPUT \
+    --row 3 \
+    --output $OUTPUT
+```
+
 
 ### Mammalian proteins (OrthoMaM)
 The mammalian test set is in [`data/mammalian_validation/`](data/mammalian_validation/): 40 protein families from OrthoMaM version 12 (Allio et al., 2024), the mammalian test families of the paper. In each family, the task is to reconstruct the ancestor of the placental mammals:
